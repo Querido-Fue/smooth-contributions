@@ -135,20 +135,22 @@ pub struct Sprite {
 }
 #[derive(Clone)]
 pub enum Drawn {
+    WindowsStart,
     Icon(Rc<Bitmap>, f32),
     /// Name to take a letter from while there is no icon.
     Letter(String),
     Dot(Color),
-    /// Whether to draw Windows panes in place of the Smooth mark.
-    Mark(bool),
+    /// The mark of Start.
+    Mark,
 }
 impl PartialEq for Drawn {
     fn eq(&self, o: &Self) -> bool {
         match (self, o) {
+            (Drawn::WindowsStart, Drawn::WindowsStart) => true,
             (Drawn::Icon(a, x), Drawn::Icon(b, y)) => Rc::ptr_eq(a, b) && x == y,
             (Drawn::Letter(a), Drawn::Letter(b)) => a == b,
             (Drawn::Dot(a), Drawn::Dot(b)) => a == b,
-            (Drawn::Mark(a), Drawn::Mark(b)) => a == b,
+            (Drawn::Mark, Drawn::Mark) => true,
             _ => false,
         }
     }
@@ -402,10 +404,7 @@ pub fn letter(p: &Painter, c: &Palette, name: &str, r: Rect) {
 
 pub fn draw_sprite(p: &Painter, c: &Palette, d: &Drawn, r: Rect) {
     match d {
-        Drawn::Icon(b, o) => p.image_fit(b, r, *o),
-        Drawn::Letter(n) => letter(p, c, n, r),
-        Drawn::Dot(col) => p.fill(r, r.h / 2.0, *col),
-        Drawn::Mark(true) => {
+        Drawn::WindowsStart => {
             // Split the gradient between the four panes. Like the other
             // mark this is drawn at the sprite resolution, including zoom.
             use smooth_core::color::rgb;
@@ -421,8 +420,11 @@ pub fn draw_sprite(p: &Painter, c: &Palette, d: &Drawn, r: Rect) {
                 }
             }
         }
+        Drawn::Icon(b, o) => p.image_fit(b, r, *o),
+        Drawn::Letter(n) => letter(p, c, n, r),
+        Drawn::Dot(col) => p.fill(r, r.h / 2.0, *col),
         // Four drops around a point.
-        Drawn::Mark(false) => {
+        Drawn::Mark => {
             for (dx, dy) in [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] {
                 let s = r.h * 0.285;
                 let q = rect(r.cx() + if dx < 0.0 { -s - 1.0 } else { 1.0 }, r.cy() + if dy < 0.0 { -s - 1.0 } else { 1.0 }, s, s);

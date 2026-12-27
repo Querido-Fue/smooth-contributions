@@ -227,11 +227,11 @@ fn rows(l: &mut List, p: Page) {
                 l.ui.slider(r, (cfg.look.tint - 0.3) / 0.65, None, tr("Tint"), Slide::Tint);
             }
             accent(l);
+            l.toggle(tr("Use the Windows Start icon"), "", cfg.look.windows_start_icon, |c| c.look.windows_start_icon ^= true);
             l.field(tr("Typeface"), tr("Name of an installed font; empty for the system one"), Field::Font, "Segoe UI");
             l.section(tr("Motion"));
             l.pick(tr("Character"), "", picks!(cfg.look.style, look.style; tr("Springy") => MotionStyle::Springy, tr("Calm") => MotionStyle::Calm));
             l.pick(tr("Speed"), "", picks!(cfg.look.speed, look.speed; tr("Relaxed") => MotionSpeed::Relaxed, tr("Normal") => MotionSpeed::Normal, tr("Snappy") => MotionSpeed::Snappy));
-            l.toggle(tr("Use the Windows Start icon"), "", cfg.look.windows_start_icon, |c| c.look.windows_start_icon ^= true);
             l.toggle(tr("Scroll long titles"), "", cfg.look.marquee, |c| c.look.marquee ^= true);
             l.toggle(tr("Colour from the album cover"), "", cfg.look.album_colour, |c| c.look.album_colour ^= true);
             if !st.look.animations {
