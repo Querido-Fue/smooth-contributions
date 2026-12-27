@@ -52,6 +52,12 @@ impl App {
                 let from = matches!(w, What::Windows(_)).then_some(at.from);
                 self.open(w, Some(at.monitor), from)
             }
+            Act::Toggle(What::Start) if self.st.cfg.general.native_start => {
+                self.close(false);
+                if !taskbar::start_menu() {
+                    self.say(tr("Windows did not allow it"), "");
+                }
+            }
             Act::Toggle(w) => {
                 if self.is_open(&w, at.monitor) && !self.soft {
                     self.close(true)

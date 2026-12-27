@@ -46,6 +46,26 @@ const SHOW_DESKTOP: usize = 407;
 fn command(bar: HWND, id: usize) -> bool {
     unsafe { PostMessageW(Some(bar), WM_COMMAND, WPARAM(id), LPARAM(0)).is_ok() }
 }
+/// Go through the shell's keyboard path first. Hidden taskbars can silently
+/// ignore SC_TASKLIST. Never retry a successful shortcut (Start is a toggle).
+pub fn start_menu() -> bool {
+    if !crate::keys::busy() && crate::keys::send_start() {
+        return true;
+    }
+    // Avoid injecting additional modifiers on a physical shortcut.
+    if let Some(bar) = explorer_bars().first().copied() {
+        unsafe {
+            let mut pid = 0;
+            GetWindowThreadProcessId(bar, Some(&mut pid));
+            if pid != 0 {
+                let _ = AllowSetForegroundWindow(pid);
+                return PostMessageW(Some(bar), WM_SYSCOMMAND, WPARAM(SC_TASKLIST as usize), LPARAM(0)).is_ok();
+            }
+        }
+    }
+    false
+}
+
 /// Hide all windows, or bring back those that were hidden. Explorer keeps track of them.
 pub fn toggle_desktop() -> bool {
     explorer_bars().first().is_some_and(|b| command(*b, SHOW_DESKTOP))

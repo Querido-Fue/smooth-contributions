@@ -336,6 +336,7 @@ A code from a message is one click from the clipboard = Код из сообще
 Windows shows its own banners too = Windows тоже показывает свои уведомления
 You can switch them off there = Их можно отключить в настройках Windows
 Taken over from Windows = Вместо действий Windows
+Use the Windows Start menu = Использовать меню «Пуск» Windows
 Windows key = Клавиша Windows
 Start, Win+1–9, Win+A, Win+N, Win+B, Win+S = Пуск, Win+1–9, Win+A, Win+N, Win+B, Win+S
 Live window switcher; type to filter, Del closes = Превью окон: ввод для фильтрации, Del для закрытия

@@ -337,6 +337,7 @@ A code from a message is one click from the clipboard = Egy üzenetben kapott k�
 Windows shows its own banners too = A Windows a saját értesítéseit is mutatja
 You can switch them off there = Ott kikapcsolhatod őket
 Taken over from Windows = Átvéve a Windows-tól
+Use the Windows Start menu = A Windows Start menüjének használata
 Windows key = Windows billentyű
 Start, Win+1–9, Win+A, Win+N, Win+B, Win+S = Start, Win+1–9, Win+A, Win+N, Win+B, Win+S
 Live window switcher; type to filter, Del closes = Élő ablakváltó; gépelj a szűréshez, a Del bezár
