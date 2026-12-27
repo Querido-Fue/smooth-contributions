@@ -36,7 +36,7 @@ pub enum Ime {
 pub enum Ev {
     Move(isize, i32, i32),
     Leave(isize),
-    Press(isize, Button, i32, i32),
+    Press(isize, Button, i32, i32, bool),
     Release(isize, Button, i32, i32),
     /// The mouse was taken away in the middle of a drag.
     Lost,
@@ -151,17 +151,16 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                 WATCHED.set(0);
                 push(Ev::Leave(me));
             }
-            WM_LBUTTONDOWN | WM_LBUTTONDBLCLK => {
+            WM_LBUTTONDOWN | WM_LBUTTONDBLCLK | WM_RBUTTONDOWN | WM_MBUTTONDOWN => {
                 let (sx, sy) = screen(x, y);
-                push(Ev::Press(me, Button::Left, sx, sy));
-            }
-            WM_RBUTTONDOWN => {
-                let (sx, sy) = screen(x, y);
-                push(Ev::Press(me, Button::Right, sx, sy));
-            }
-            WM_MBUTTONDOWN => {
-                let (sx, sy) = screen(x, y);
-                push(Ev::Press(me, Button::Middle, sx, sy));
+                let button = match m {
+                    WM_MBUTTONDOWN => Button::Middle,
+                    WM_RBUTTONDOWN => Button::Right,
+                    _ => Button::Left,
+                };
+                // A key-up can be queued before the application handles this event.
+                let shift = w.0 & windows::Win32::System::SystemServices::MK_SHIFT.0 as usize != 0;
+                push(Ev::Press(me, button, sx, sy, shift));
             }
             WM_LBUTTONUP => {
                 let (sx, sy) = screen(x, y);

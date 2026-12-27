@@ -28,6 +28,7 @@ pub enum Grab {
         place: Place,
         label: String,
         button: Button,
+        shift: bool,
         x: f32,
         y: f32,
         drag: Option<String>,
@@ -52,6 +53,15 @@ const WINDOW_DRAG: f32 = 14.0;
 /// How far one notch of the wheel scrolls.
 const NOTCH: f32 = 92.0;
 
+/// Shift belongs to the press event. Releasing the key during a click should
+/// not turn a new-window request into a minimise or a switch.
+fn left_click(action: Act, shift: bool) -> Act {
+    match action {
+        Act::App(id) if shift => Act::NewWindow(id),
+        other => other,
+    }
+}
+
 impl App {
     fn index(&self, win: isize) -> Option<usize> {
         self.screens.iter().position(|s| s.input == win)
@@ -68,7 +78,7 @@ impl App {
                     }
                 }
             }
-            Ev::Press(h, b, x, y) => self.press(h, b, x, y),
+            Ev::Press(h, b, x, y, shift) => self.press(h, b, x, y, shift),
             Ev::Release(h, b, x, y) => self.release(h, b, x, y),
             // Letting go ourselves also reports this, perhaps after the next press.
             Ev::Lost if !win::captured() => self.let_go(),
@@ -336,7 +346,7 @@ impl App {
         }
     }
 
-    fn press(&mut self, h: isize, button: Button, sx: i32, sy: i32) {
+    fn press(&mut self, h: isize, button: Button, sx: i32, sy: i32, shift: bool) {
         let Some(n) = self.index(h) else { return };
         if matches!(self.grab, Grab::Window) {
             // Any other button means "never mind".
@@ -393,7 +403,7 @@ impl App {
                     self.squeeze(n, slot, true);
                 }
                 self.feel(n, slot, place, Some((x, y)));
-                Grab::Press { win: h, slot, place, label: spot.label.clone(), button, x, y, drag: spot.drag.clone(), take: spot.take }
+                Grab::Press { win: h, slot, place, label: spot.label.clone(), button, shift, x, y, drag: spot.drag.clone(), take: spot.take }
             }
         };
     }
@@ -431,7 +441,7 @@ impl App {
         let grab = std::mem::replace(&mut self.grab, Grab::None);
         win::capture(None);
         match grab {
-            Grab::Press { win, slot, place, label, button: b, .. } if win == h && b == button => {
+            Grab::Press { win, slot, place, label, button: b, shift, .. } if win == h && b == button => {
                 self.squeeze(n, slot, false);
                 self.feel(n, slot, place, None);
                 let hit = self.screens[n].hit(&self.st, x, y);
@@ -442,7 +452,7 @@ impl App {
                 }
                 let at = At { monitor, slot, from, x, y };
                 match button {
-                    Button::Left => self.act(spot.act, at),
+                    Button::Left => self.act(left_click(spot.act, shift), at),
                     Button::Right => {
                         // The menu is about this one, so the card next to the results should be too.
                         if let Act::Result(i) = spot.act {
@@ -1325,6 +1335,15 @@ fn pointer_moved(origin: &mut Option<(i32, i32)>, at: (i32, i32)) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shift_left_click_only_changes_an_app_action() {
+        let app = || Act::App("editor".into());
+        assert!(matches!(left_click(app(), true), Act::NewWindow(id) if id == "editor"));
+        assert!(matches!(left_click(app(), false), Act::App(id) if id == "editor"));
+        assert!(matches!(left_click(Act::Window(8), true), Act::Window(8)));
+        assert!(matches!(left_click(Act::Tray(3), true), Act::Tray(3)));
+    }
 
     #[test]
     fn win_b_skips_controls_and_hidden_icons() {
