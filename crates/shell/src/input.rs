@@ -473,7 +473,13 @@ impl App {
                 self.squeeze(n, slot, false);
                 self.feel(n, slot, place, None);
             }
-            Grab::Slide(s, ..) => self.slide_end(&s),
+            Grab::Slide(s, r, thick) => {
+                // Windows may coalesce the final move into the button-up.
+                if button == Button::Left && matches!(s, Slide::Brightness(_) | Slide::Volume) {
+                    self.slide(&s, r, thick, x);
+                }
+                self.slide_end(&s);
+            }
             Grab::App(id, _) => self.drop_app(n, &id),
             Grab::Island(..) => {
                 self.shown.held = None;
@@ -516,8 +522,12 @@ impl App {
     }
 
     fn slide(&mut self, s: &Slide, r: Rect, thick: bool, x: f32) {
-        if self.st.cfg.look.slider_motion && !self.motion.reduced && matches!(s, Slide::Volume | Slide::Brightness(_)) {
-            self.st.level_pull = Some((s.clone(), smooth_motion::level_pull(x - r.x, r.w)));
+        if matches!(self.grab, Grab::Slide(..)) && self.st.cfg.look.slider_motion && !self.motion.reduced && matches!(s, Slide::Volume | Slide::Brightness(_)) {
+            let pull = smooth_motion::level_pull(x - r.x, r.w);
+            if self.st.level_pull.as_ref().is_none_or(|(last, p)| last != s || *p != pull) {
+                self.st.level_pull = Some((s.clone(), pull));
+                self.dirty |= topic::SOUND;
+            }
         }
         let v = if thick { (x - r.x - r.h / 2.0) / (r.w - r.h) } else { (x - r.x) / r.w };
         self.slide_to(s, v.clamp(0.0, 1.0));
@@ -525,10 +535,13 @@ impl App {
     pub fn slide_to(&mut self, s: &Slide, v: f32) {
         match s {
             Slide::Volume => {
-                if self.st.sound.muted && v > 0.0 {
-                    let _ = self.to.audio.send(audio::Cmd::ToggleMute);
+                // Cmd::Volume sets mute as part of the same endpoint update.
+                let muted = v <= 0.001;
+                let changed_mute = self.st.sound.muted != muted;
+                if self.st.sound.volume == v && !changed_mute {
+                    return;
                 }
-                (self.st.sound.volume, self.st.sound.muted) = (v, false);
+                (self.st.sound.volume, self.st.sound.muted) = (v, muted);
                 let _ = self.to.audio.send(audio::Cmd::Volume(v));
                 self.dirty |= topic::SOUND;
             }
@@ -540,9 +553,11 @@ impl App {
                 self.dirty |= topic::SOUND;
             }
             Slide::Brightness(m) => {
-                for x in self.st.screens.iter_mut().filter(|x| x.monitor == *m) {
-                    x.level = v;
+                let Some(screen) = self.st.screens.iter_mut().find(|x| x.monitor == *m) else { return };
+                if screen.level == v {
+                    return;
                 }
+                screen.level = v;
                 let _ = self.to.light.send(smooth_platform::power::Cmd::Set(*m, v));
                 self.dirty |= topic::SOUND;
             }

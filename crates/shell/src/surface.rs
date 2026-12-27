@@ -381,7 +381,7 @@ impl Page {
             }
         }
         for (level, (_, value, pull)) in self.levels.iter_mut().zip(&self.out.levels) {
-            level.update(*value, *pull, cx.motion)?;
+            level.update(*value, pull.unwrap_or_default(), pull.is_some(), cx.motion)?;
         }
         Ok(())
     }

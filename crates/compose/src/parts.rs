@@ -316,6 +316,7 @@ pub struct Level {
     fill: CompositionRoundedRectangleGeometry,
     value: f32,
     pull: f32,
+    easing: bool,
 }
 impl Level {
     pub fn new(gfx: &Gfx, bounds: Rect, value: f32, track: Color, accent: Color) -> Result<Self> {
@@ -334,12 +335,21 @@ impl Level {
         };
         shape(bounds.w, track)?;
         let fill = shape(bounds.h + (bounds.w - bounds.h) * value, accent)?;
-        Ok(Self { visual, bounds, fill, value, pull: 0. })
+        Ok(Self { visual, bounds, fill, value, pull: 0., easing: false })
     }
-    pub fn update(&mut self, value: f32, pull: f32, motion: smooth_motion::Motion) -> Result<()> {
-        let c = self.visual.Compositor()?;
+    pub fn update(&mut self, value: f32, pull: f32, dragging: bool, motion: smooth_motion::Motion) -> Result<()> {
         let r = self.bounds;
-        if value != self.value {
+        if dragging && (self.easing || value != self.value) {
+            // A click can turn into a drag before its easing has finished.
+            // Cancel that animation once, then set the geometry directly.
+            if self.easing {
+                self.fill.StopAnimation(h!("Size.X"))?;
+                self.easing = false;
+            }
+            self.fill.SetSize(v2(r.h + (r.w - r.h) * value, r.h))?;
+            self.value = value;
+        } else if value != self.value {
+            let c = self.visual.Compositor()?;
             let a = c.CreateScalarKeyFrameAnimation()?;
             // Omitting the first keyframe retargets from the on-screen value.
             let out: CompositionEasingFunction = match CompositionEasingFunction::CreateExponentialEasingFunction(&c, CompositionEasingFunctionMode::Out, 10. * std::f32::consts::LN_2) {
@@ -349,17 +359,21 @@ impl Level {
             a.InsertKeyFrameWithEasingFunction(1., r.h + (r.w - r.h) * value, &out)?;
             a.SetDuration(span(motion.level_change()))?;
             self.fill.StartAnimation(h!("Size.X"), &a)?;
+            self.easing = true;
             self.value = value;
         }
         if pull != self.pull {
             if pull == 0. {
+                let c = self.visual.Compositor()?;
                 let back = c.CreateCubicBezierEasingFunction(v2(0.34, 1.56), v2(0.64, 1.))?;
                 let a = c.CreateVector3KeyFrameAnimation()?;
                 a.InsertKeyFrameWithEasingFunction(1., Vector3 { X: 1., Y: 1., Z: 1. }, &back)?;
                 a.SetDuration(span(motion.level_release()))?;
                 self.visual.StartAnimation(h!("Scale"), &a)?;
             } else {
-                self.visual.StopAnimation(h!("Scale"))?;
+                if self.pull == 0. {
+                    self.visual.StopAnimation(h!("Scale"))?;
+                }
                 self.visual.SetCenterPoint(v3(if pull < 0. { r.w } else { 0. }, r.h / 2.))?;
                 self.visual.SetScale(Vector3 { X: 1. + pull.abs(), Y: 1. - pull.abs() * 4., Z: 1. })?;
             }

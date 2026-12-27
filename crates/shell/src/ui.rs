@@ -157,7 +157,8 @@ impl PartialEq for Drawn {
 /// Everything a view declares besides what it paints.
 #[derive(Default, Clone)]
 pub struct Out {
-    pub levels: Vec<(Rect, f32, f32)>,
+    // A pull of Some(0.) still means that a finger is on the track.
+    pub levels: Vec<(Rect, f32, Option<f32>)>,
     pub spots: Vec<Spot>,
     /// Where the scrolled part goes and how tall it is.
     pub body: Option<(Rect, f32)>,
@@ -283,7 +284,7 @@ impl<'a, 'p> Ui<'a, 'p> {
         let v = value.clamp(0.0, 1.0);
         let q = r.h / 2.0;
         if self.animate_levels && matches!(slide, Slide::Volume | Slide::Brightness(_)) {
-            let pull = self.st.level_pull.as_ref().filter(|(s, _)| *s == slide).map_or(0., |(_, p)| *p);
+            let pull = self.st.level_pull.as_ref().filter(|(s, _)| *s == slide).map(|(_, p)| *p);
             self.out.levels.push((r, v, pull));
         } else {
             self.p.fill(r, q, self.c.track);
