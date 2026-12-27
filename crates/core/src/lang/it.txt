@@ -237,6 +237,7 @@ Privacy = Privacy
 About = Info
 Clock and status = Orologio e stato
 Pin icons = Aggancia icone
+Show tray icons in a separate panel = Mostra le icone dell’area di notifica in un pannello separato
 Tray icons = Icone area di notifica
 Show on the bar = Mostra sulla barra
 No tray icons = Nessuna icona nell'area di notifica

@@ -240,6 +240,7 @@ Privacy = Gizlilik
 About = Hakkında
 Clock and status = Saat ve durum
 Pin icons = Simgeleri sabitle
+Show tray icons in a separate panel = Tepsi simgelerini ayrı bir panelde göster
 Tray icons = Tepsi simgeleri
 Show on the bar = Çubukta göster
 No tray icons = Tepsi simgesi yok

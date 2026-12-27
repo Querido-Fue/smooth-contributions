@@ -239,6 +239,7 @@ Privacy = 개인 정보
 About = 정보
 Clock and status = 시계 및 상태
 Pin icons = 아이콘 고정
+Show tray icons in a separate panel = 시스템 트레이 아이콘을 별도 패널에 표시
 Tray icons = 트레이 아이콘
 Show on the bar = 바에 표시
 No tray icons = 트레이 아이콘 없음

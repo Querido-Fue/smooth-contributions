@@ -238,6 +238,7 @@ Privacy = Soukromí
 About = O programu
 Clock and status = Hodiny a stav
 Pin icons = Připnout ikony
+Show tray icons in a separate panel = Zobrazit ikony oznamovací oblasti v samostatném panelu
 Tray icons = Ikony v oznamovací oblasti
 Show on the bar = Zobrazit na liště
 No tray icons = Žádné aktivní ikony v oznamovací oblasti

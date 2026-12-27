@@ -237,6 +237,7 @@ Privacy = Prywatność
 About = O programie
 Clock and status = Zegar i stan
 Pin icons = Przypnij ikony
+Show tray icons in a separate panel = Pokazuj ikony zasobnika w osobnym panelu
 Tray icons = Ikony zasobnika
 Show on the bar = Pokaż na pasku
 No tray icons = Brak aktywnych ikon zasobnika

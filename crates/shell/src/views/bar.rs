@@ -254,7 +254,7 @@ fn tray(f: &mut Flow, st: &State, ctx: Ctx) {
         f.add(36.0, |ui, r| {
             let q = r.center(36.0, 32.0);
             ui.center(&format!("+{}", pins.len() - visible), q, 12.0, 600, ui.c.dim);
-            ui.spot(q, tr("In the background"), 11.0, Act::Open(What::Quick(Quick::Main)));
+            ui.spot(q, tr("In the background"), 11.0, Act::Open(What::Quick(st.tray_panel())));
         });
     }
     f.gap(5.0);
@@ -288,6 +288,17 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                     f.text(sky_glyph(w.sky, w.day), 14.0, 400, c.text);
                     f.gap(5.0);
                     f.text(&degrees(st, w.temp), 13.0, 600, c.text);
+                });
+            }
+            if st.cfg.bar.separate_tray {
+                let edge = st.cfg.bar.edge;
+                f.add(29.0, |ui, r| {
+                    let label = tr("Tray icons");
+                    let b = r.center(28.0, 32.0);
+                    ui.p.icon(if edge == smooth_core::config::Edge::Bottom { g::UP } else { g::DOWN }, b, 12.0, c.text);
+                    let s = ui.spot(b, label, 14.0, Act::Toggle(What::Quick(Quick::Overflow)));
+                    s.tip = Some(label.into());
+                    s.alt = Act::Open(What::Quick(Quick::Tray));
                 });
             }
             let now = format!("{}, {}", if st.net.name.is_empty() { tr("Not connected") } else { &st.net.name }, percent(st.sound.volume));

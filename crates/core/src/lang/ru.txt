@@ -237,6 +237,7 @@ Privacy = Конфиденциальность
 About = О программе
 Clock and status = Часы и состояние
 Pin icons = Закрепить значки
+Show tray icons in a separate panel = Значки трея на отдельной панели
 Tray icons = Значки трея
 Show on the bar = Показывать на панели
 No tray icons = Нет значков трея

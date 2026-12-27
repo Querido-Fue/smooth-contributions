@@ -238,6 +238,7 @@ Privacy = Datenschutz
 About = Über
 Clock and status = Uhr und Status
 Pin icons = Symbole anheften
+Show tray icons in a separate panel = Tray-Symbole in eigenem Bereich anzeigen
 Tray icons = Tray-Symbole
 Show on the bar = In der Leiste anzeigen
 No tray icons = Keine Tray-Symbole

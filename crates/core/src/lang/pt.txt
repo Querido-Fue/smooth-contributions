@@ -241,6 +241,7 @@ Privacy = Privacidade
 About = Sobre
 Clock and status = Relógio e status
 Pin icons = Fixar ícones
+Show tray icons in a separate panel = Mostrar ícones da bandeja em um painel separado
 Tray icons = Ícones da bandeja
 Show on the bar = Mostrar na barra
 No tray icons = Nenhum ícone na bandeja

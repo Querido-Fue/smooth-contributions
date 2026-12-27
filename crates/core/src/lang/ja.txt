@@ -240,6 +240,7 @@ Privacy = プライバシー
 About = Smoothについて
 Clock and status = 時計と状態
 Pin icons = アイコンを固定
+Show tray icons in a separate panel = トレイ アイコンを別のパネルに表示
 Tray icons = トレイアイコン
 Show on the bar = バーに表示
 No tray icons = トレイアイコンはありません

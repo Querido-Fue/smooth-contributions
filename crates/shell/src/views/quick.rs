@@ -11,6 +11,20 @@ const W: f32 = 384.0;
 const PAD: f32 = 16.0;
 const TRAY_COLS: usize = 8;
 
+const OVERFLOW_COLS: usize = 5;
+const OVERFLOW_CELL: f32 = 40.0;
+fn overflow_height(st: &State) -> f32 {
+    tray(st).len().max(1).div_ceil(OVERFLOW_COLS) as f32 * OVERFLOW_CELL
+}
+
+fn inline_tray(st: &State) -> Vec<usize> {
+    if st.cfg.bar.separate_tray {
+        Vec::new()
+    } else {
+        tray(st)
+    }
+}
+
 fn tray(st: &State) -> Vec<usize> {
     st.tray.iter().enumerate().filter(|(_, i)| i.available()).map(|(i, _)| i).collect()
 }
@@ -54,9 +68,10 @@ pub fn size(st: &State, ctx: Ctx, q: Quick) -> (f32, f32) {
     let h = match q {
         Quick::Main => {
             let sliders = 1.0 + brightness(st, ctx).is_some() as u8 as f32;
-            let n = tray(st).len().div_ceil(TRAY_COLS) as f32;
+            let n = inline_tray(st).len().div_ceil(TRAY_COLS) as f32;
             PAD * 2.0 + 2.0 * 62.0 + 8.0 + 12.0 + sliders * 48.0 + 2.0 * 66.0 + 8.0 + 12.0 + if n > 0.0 { 28.0 + n * 42.0 + 8.0 } else { 0.0 } + 36.0
         }
+        Quick::Overflow => return (PAD * 2.0 + OVERFLOW_COLS as f32 * OVERFLOW_CELL, (PAD * 2.0 + overflow_height(st)).min(ctx.h - 90.0)),
         Quick::Wifi | Quick::Bluetooth => 440.0,
         Quick::Tray => (PAD * 2.0 + 48.0 + tray(st).len().max(1) as f32 * 46.0).min(500.0),
         Quick::Sound => (PAD * 2.0 + 48.0 + 28.0 + st.sound.devices.len() as f32 * 44.0 + 44.0 + session_height(st)).min(620.0),
@@ -69,6 +84,8 @@ pub fn draw(ui: &mut Ui, q: Quick) {
     let a = ui.p.area().inset(PAD, PAD);
     match q {
         Quick::Main => main(ui, a),
+        Quick::Overflow if tray(ui.st).is_empty() => ui.center(tr("No tray icons"), a, 13.0, 400, ui.c.dim),
+        Quick::Overflow => ui.out.body = Some((a, overflow_height(ui.st))),
         Quick::Tray => {
             let mut a = a;
             head(ui, &mut a, tr("Show on the bar"), None);
@@ -212,7 +229,7 @@ fn main(ui: &mut Ui, mut a: Rect) {
     } else {
         shortcuts(ui, tiles);
     }
-    let icons = tray(st);
+    let icons = inline_tray(st);
     if !icons.is_empty() {
         let mut heading = a.cut_top(28.0).inset(4.0, 0.0);
         let label = tr("Pin icons");
@@ -366,6 +383,13 @@ pub fn body(ui: &mut Ui, q: Quick) {
     let (st, c) = (ui.st, ui.c);
     let mut a = ui.p.area();
     match q {
+        Quick::Overflow => {
+            for row in tray(st).chunks(OVERFLOW_COLS) {
+                for (&i, r) in row.iter().zip(a.cut_top(OVERFLOW_CELL).columns(OVERFLOW_COLS, 0.0)) {
+                    tray_icon(ui, i, r.inset(1.0, 1.0));
+                }
+            }
+        }
         Quick::Tray => {
             for i in tray(st) {
                 let r = a.cut_top(46.0).inset(0.0, 2.0);
@@ -476,6 +500,26 @@ fn sessions(ui: &mut Ui, mut a: Rect) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn separate_tray_has_its_own_bounded_height() {
+        let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None };
+        let mut st = State::new(Default::default(), look);
+        let ctx = Ctx { apps: 10, monitor: 1, w: 1920.0, h: 1080.0 };
+        let main = size(&st, ctx, Quick::Main);
+        assert_eq!(st.tray_panel(), Quick::Main);
+        assert_eq!(overflow_height(&st), OVERFLOW_CELL);
+        let mut icon = smooth_platform::tray::Icon::default();
+        icon.image = Some(std::sync::Arc::new(smooth_platform::image::Pixels { w: 1, h: 1, bgra: vec![255; 4] }));
+        st.tray = vec![icon; 14];
+        assert!(size(&st, ctx, Quick::Main).1 > main.1);
+        st.cfg.bar.separate_tray = true;
+        assert_eq!(size(&st, ctx, Quick::Main), main);
+        assert_eq!(st.tray_panel(), Quick::Overflow);
+        assert_eq!(size(&st, ctx, Quick::Overflow).1, 2.0 * PAD + 3.0 * OVERFLOW_CELL);
+        st.tray.resize(200, st.tray[0].clone());
+        assert!(size(&st, ctx, Quick::Overflow).1 < ctx.h);
+    }
 
     #[test]
     fn mixer_keeps_volume_and_tray_in_place() {

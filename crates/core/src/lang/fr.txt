@@ -238,6 +238,7 @@ Privacy = Confidentialité
 About = À propos
 Clock and status = Horloge et état
 Pin icons = Épingler les icônes
+Show tray icons in a separate panel = Afficher les icônes de la zone de notification dans un volet séparé
 Tray icons = Icônes de la zone de notification
 Show on the bar = Afficher sur la barre
 No tray icons = Aucune icône dans la zone de notification

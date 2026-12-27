@@ -240,6 +240,7 @@ Privacy = 隐私
 About = 关于
 Clock and status = 时钟和状态
 Pin icons = 固定图标
+Show tray icons in a separate panel = 在单独面板中显示托盘图标
 Tray icons = 托盘图标
 Show on the bar = 在栏上显示
 No tray icons = 没有托盘图标

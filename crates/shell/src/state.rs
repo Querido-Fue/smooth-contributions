@@ -50,6 +50,7 @@ pub enum What {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Quick {
     Main,
+    Overflow,
     Tray,
     Wifi,
     Bluetooth,
@@ -556,6 +557,13 @@ impl State {
         let under = |a: &str| id.strip_prefix(a).is_some_and(|r| r.starts_with('.'));
         let app = self.apps.iter().find(|a| a.id == *id).or_else(|| self.apps.iter().filter(|a| under(&a.id)).max_by_key(|a| a.id.len()));
         app.or_else(|| self.apps.iter().find(|a| !name.is_empty() && a.name == *name)).map_or(id, |a| &a.id).clone()
+    }
+    pub fn tray_panel(&self) -> Quick {
+        if self.cfg.bar.separate_tray {
+            Quick::Overflow
+        } else {
+            Quick::Main
+        }
     }
     pub fn app_name(&self, id: &str) -> String {
         if let Some(a) = self.app(id) {

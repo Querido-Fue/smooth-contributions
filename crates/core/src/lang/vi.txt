@@ -241,6 +241,7 @@ Privacy = Quyền riêng tư
 About = Giới thiệu
 Clock and status = Đồng hồ và trạng thái
 Pin icons = Ghim biểu tượng
+Show tray icons in a separate panel = Hiện biểu tượng khay hệ thống trong bảng riêng
 Tray icons = Biểu tượng khay
 Show on the bar = Hiển thị trên thanh
 No tray icons = Không có biểu tượng khay
