@@ -266,11 +266,11 @@ fn rows(l: &mut List, p: Page) {
                 let on = cfg.bar.order.contains(&i);
                 l.switch(island_name(i), "", on, Act::Set(Rc::new(move |c| if on { c.bar.order.retain(|x| *x != i) } else { c.bar.order.push(i) })));
             }
-            if cfg.bar.order.iter().any(|i| matches!(i, Island::Cpu | Island::Memory)) {
-                l.toggle(tr("Open Task Manager from CPU and memory charts"), tr("Windows may ask for permission to select the chart"), cfg.bar.task_charts, |c| c.bar.task_charts ^= true);
-            }
             if cfg.bar.order.contains(&Island::Disk) {
                 l.pick(tr("On the disk island"), "", picks!(cfg.bar.disk, bar.disk; tr("Free space") => DiskShows::Free, tr("Activity") => DiskShows::Activity));
+            }
+            if cfg.bar.order.iter().any(|i| matches!(i, Island::Cpu | Island::Memory)) {
+                l.toggle(tr("Open Task Manager from CPU and memory charts"), tr("Windows may ask for permission to select the chart"), cfg.bar.task_charts, |c| c.bar.task_charts ^= true);
             }
             l.section(tr("Apps"));
             l.toggle(tr("Middle-click to close an app"), tr("Closes all its windows instead of opening a new one"), cfg.bar.middle_click_closes, |c| c.bar.middle_click_closes ^= true);

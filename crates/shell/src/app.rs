@@ -975,11 +975,11 @@ impl App {
                     self.dirty |= topic::POWER;
                 }
             }
+            Msg::PerformanceFailed => self.say(tr("Task Manager"), tr("That did not work")),
             Msg::InUse(v) => {
                 st.in_use = v;
                 self.dirty |= topic::PRIVACY;
             }
-            Msg::PerformanceFailed => self.say(tr("Task Manager"), tr("That did not work")),
             Msg::Notes(e) => self.notes(e),
             Msg::Tray(e) => self.tray(e),
             Msg::Windows(wins::Change::List) => self.after(Tick::Windows, 40),

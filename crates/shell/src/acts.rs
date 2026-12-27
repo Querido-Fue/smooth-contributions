@@ -348,10 +348,6 @@ impl App {
                 self.st.screen_day = d.clamp(-59, 0);
                 self.dirty |= topic::VIEW | topic::SCREEN;
             }
-            Act::Performance(page) => {
-                self.close(false);
-                jobs::performance(&self.link, page);
-            }
             Act::Url(u) => {
                 self.expect();
                 self.close(false);
@@ -363,6 +359,10 @@ impl App {
                     }
                     util::open(&u);
                 });
+            }
+            Act::Performance(page) => {
+                self.close(false);
+                jobs::performance(&self.link, page);
             }
             Act::Reveal(p) => {
                 self.expect();
