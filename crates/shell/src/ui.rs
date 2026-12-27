@@ -157,6 +157,7 @@ impl PartialEq for Drawn {
 /// Everything a view declares besides what it paints.
 #[derive(Default, Clone)]
 pub struct Out {
+    pub levels: Vec<(Rect, f32, f32)>,
     pub spots: Vec<Spot>,
     /// Where the scrolled part goes and how tall it is.
     pub body: Option<(Rect, f32)>,
@@ -177,6 +178,7 @@ pub struct Ui<'a, 'p> {
     pub st: &'a State,
     pub c: Palette,
     pub out: Out,
+    pub animate_levels: bool,
     pub ctx: Ctx,
 }
 
@@ -199,7 +201,7 @@ pub enum Kind {
 
 impl<'a, 'p> Ui<'a, 'p> {
     pub fn new(p: &'a mut Painter<'p>, st: &'a State, ctx: Ctx) -> Self {
-        Ui { p, st, c: st.pal, out: Out::default(), ctx }
+        Ui { p, st, c: st.pal, out: Out::default(), animate_levels: false, ctx }
     }
     pub fn style(size: f32, weight: u16, color: Color, align: Align) -> TextStyle {
         TextStyle { size, weight, align, color, wrap: false }
@@ -280,9 +282,14 @@ impl<'a, 'p> Ui<'a, 'p> {
     pub fn slider(&mut self, r: Rect, value: f32, glyph: Option<char>, label: &str, slide: Slide) {
         let v = value.clamp(0.0, 1.0);
         let q = r.h / 2.0;
-        self.p.fill(r, q, self.c.track);
-        let fill = rect(r.x, r.y, (r.h + (r.w - r.h) * v).max(r.h), r.h);
-        self.p.fill(fill, q, self.c.accent);
+        if self.animate_levels && matches!(slide, Slide::Volume | Slide::Brightness(_)) {
+            let pull = self.st.level_pull.as_ref().filter(|(s, _)| *s == slide).map_or(0., |(_, p)| *p);
+            self.out.levels.push((r, v, pull));
+        } else {
+            self.p.fill(r, q, self.c.track);
+            let fill = rect(r.x, r.y, (r.h + (r.w - r.h) * v).max(r.h), r.h);
+            self.p.fill(fill, q, self.c.accent);
+        }
         if let Some(gl) = glyph {
             self.p.icon(gl, rect(r.x, r.y, r.h, r.h), (r.h * 0.44).min(17.0), self.c.on_accent);
         }

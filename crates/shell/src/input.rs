@@ -516,6 +516,9 @@ impl App {
     }
 
     fn slide(&mut self, s: &Slide, r: Rect, thick: bool, x: f32) {
+        if self.st.cfg.look.slider_motion && !self.motion.reduced && matches!(s, Slide::Volume | Slide::Brightness(_)) {
+            self.st.level_pull = Some((s.clone(), smooth_motion::level_pull(x - r.x, r.w)));
+        }
         let v = if thick { (x - r.x - r.h / 2.0) / (r.w - r.h) } else { (x - r.x) / r.w };
         self.slide_to(s, v.clamp(0.0, 1.0));
     }
@@ -554,6 +557,9 @@ impl App {
         }
     }
     fn slide_end(&mut self, s: &Slide) {
+        if self.st.level_pull.take().is_some() {
+            self.dirty |= topic::SOUND;
+        }
         // A song is moved once, when the finger lifts.
         if let (Slide::Seek, Some(t)) = (s, &self.st.track) {
             let _ = self.to.media.send(smooth_platform::media::Cmd::Seek(t.position));

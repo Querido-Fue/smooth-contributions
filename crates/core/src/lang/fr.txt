@@ -284,6 +284,7 @@ Calm = Calme
 Speed = Vitesse
 Relaxed = Lente
 Snappy = Rapide
+Animate brightness and volume sliders = Animer les curseurs de luminosité et de volume
 Scroll long titles = Faire défiler les titres longs
 Colour from the album cover = Couleur de la pochette d'album
 Animation effects are switched off in Windows, so everything appears at once here too. = Les effets d'animation sont désactivés dans Windows, tout s'affiche donc instantanément.

@@ -186,6 +186,13 @@ impl Motion {
     pub fn content_in(&self) -> Duration {
         self.time(150.0)
     }
+    pub fn level_change(&self) -> Duration {
+        self.time(200.)
+    }
+    pub fn level_release(&self) -> Duration {
+        self.time(300.)
+    }
+
     pub fn content_out(&self) -> Duration {
         self.time(80.0)
     }
@@ -239,9 +246,35 @@ impl Motion {
     }
 }
 
+/// Extra travel is visual only. Limit it both to 5% of the track and to
+/// the available space before the next control.
+pub fn level_pull(x: f32, width: f32) -> f32 {
+    if width <= 0. {
+        return 0.;
+    }
+    let over = x - x.clamp(0., width);
+    let limit = (width * 0.05).min(if over < 0. { 13. } else { 7. });
+    over.signum() * limit / width * (1. - (-over.abs() / limit).exp())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pulling_a_slider_never_reaches_the_next_control() {
+        for width in [80., 240., 360.] {
+            for x in [0., width / 2., width] {
+                assert_eq!(level_pull(x, width), 0.);
+            }
+            assert!((0. ..=0.05).contains(&level_pull(width + 200., width)));
+            assert!(level_pull(width + 200., width) * width <= 7.01);
+            assert!(level_pull(-9., width) < 0.);
+            assert!(level_pull(-200., width) * width >= -13.01);
+        }
+        let still = Motion { reduced: true, ..Default::default() };
+        assert!(still.level_change().is_zero() && still.level_release().is_zero());
+    }
 
     #[test]
     fn arrives_and_overshoots_as_configured() {

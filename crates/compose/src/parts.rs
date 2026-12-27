@@ -307,3 +307,64 @@ impl Lens {
         self.props.StartAnimation(h!("k"), &a)
     }
 }
+
+/// The two tracks in Quick Settings live below the painted glyphs. Only the
+/// fill and the visual stretch move. The slider's logical bounds never change.
+pub struct Level {
+    pub visual: ShapeVisual,
+    pub bounds: Rect,
+    fill: CompositionRoundedRectangleGeometry,
+    value: f32,
+    pull: f32,
+}
+impl Level {
+    pub fn new(gfx: &Gfx, bounds: Rect, value: f32, track: Color, accent: Color) -> Result<Self> {
+        let c = &gfx.compositor;
+        let visual = c.CreateShapeVisual()?;
+        visual.SetOffset(v3(bounds.x, bounds.y))?;
+        visual.SetSize(v2(bounds.w, bounds.h))?;
+        let shape = |width: f32, colour| -> Result<_> {
+            let geom = c.CreateRoundedRectangleGeometry()?;
+            geom.SetCornerRadius(v2(bounds.h / 2., bounds.h / 2.))?;
+            geom.SetSize(v2(width, bounds.h))?;
+            let item = c.CreateSpriteShapeWithGeometry(&geom)?;
+            item.SetFillBrush(&c.CreateColorBrushWithColor(ui_color(colour))?)?;
+            visual.Shapes()?.Append(&item)?;
+            Ok(geom)
+        };
+        shape(bounds.w, track)?;
+        let fill = shape(bounds.h + (bounds.w - bounds.h) * value, accent)?;
+        Ok(Self { visual, bounds, fill, value, pull: 0. })
+    }
+    pub fn update(&mut self, value: f32, pull: f32, motion: smooth_motion::Motion) -> Result<()> {
+        let c = self.visual.Compositor()?;
+        let r = self.bounds;
+        if value != self.value {
+            let a = c.CreateScalarKeyFrameAnimation()?;
+            // Omitting the first keyframe retargets from the on-screen value.
+            let out: CompositionEasingFunction = match CompositionEasingFunction::CreateExponentialEasingFunction(&c, CompositionEasingFunctionMode::Out, 10. * std::f32::consts::LN_2) {
+                Ok(f) => f.cast()?,
+                Err(_) => c.CreateCubicBezierEasingFunction(v2(0.16, 1.), v2(0.3, 1.))?.cast()?,
+            };
+            a.InsertKeyFrameWithEasingFunction(1., r.h + (r.w - r.h) * value, &out)?;
+            a.SetDuration(span(motion.level_change()))?;
+            self.fill.StartAnimation(h!("Size.X"), &a)?;
+            self.value = value;
+        }
+        if pull != self.pull {
+            if pull == 0. {
+                let back = c.CreateCubicBezierEasingFunction(v2(0.34, 1.56), v2(0.64, 1.))?;
+                let a = c.CreateVector3KeyFrameAnimation()?;
+                a.InsertKeyFrameWithEasingFunction(1., Vector3 { X: 1., Y: 1., Z: 1. }, &back)?;
+                a.SetDuration(span(motion.level_release()))?;
+                self.visual.StartAnimation(h!("Scale"), &a)?;
+            } else {
+                self.visual.StopAnimation(h!("Scale"))?;
+                self.visual.SetCenterPoint(v3(if pull < 0. { r.w } else { 0. }, r.h / 2.))?;
+                self.visual.SetScale(Vector3 { X: 1. + pull.abs(), Y: 1. - pull.abs() * 4., Z: 1. })?;
+            }
+            self.pull = pull;
+        }
+        Ok(())
+    }
+}

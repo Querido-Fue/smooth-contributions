@@ -241,6 +241,7 @@ pub struct Page {
     root: ContainerVisual,
     above: ContainerVisual,
     chrome: Layer,
+    levels: Vec<smooth_compose::parts::Level>,
     size: Rect,
     body: Option<Body>,
     hover: Option<Frame>,
@@ -270,6 +271,7 @@ impl Page {
             root,
             above,
             chrome,
+            levels: vec![],
             size: Rect::default(),
             body: None,
             hover: None,
@@ -317,10 +319,12 @@ impl Page {
         let mut out = Out::default();
         self.chrome.paint(at.w, at.h, k, |p| {
             let mut ui = Ui::new(p, cx.st, cx.ctx);
+            ui.animate_levels = cx.st.cfg.look.slider_motion && !cx.motion.reduced;
             views::draw(&mut ui, w);
             out = ui.out;
         })?;
         self.out = out;
+        self.sync_levels(cx)?;
         self.parts(cx)?;
         self.sprites(cx)?;
         match self.out.body {
@@ -359,6 +363,25 @@ impl Page {
             // Places have new numbers: no frame may stay on the place it had.
             self.hover(cx, None)?;
             self.focus(cx, w, None)?;
+        }
+        Ok(())
+    }
+
+    fn sync_levels(&mut self, cx: &Cx) -> Result<()> {
+        use smooth_compose::parts::Level;
+        let kids = self.root.Children()?;
+        if self.levels.len() != self.out.levels.len() || self.levels.iter().zip(&self.out.levels).any(|(level, (r, _, _))| level.bounds != px(*r, cx.scale)) {
+            for level in self.levels.drain(..) {
+                kids.Remove(&level.visual)?;
+            }
+            for (r, value, _) in &self.out.levels {
+                let level = Level::new(cx.gfx, px(*r, cx.scale), *value, cx.st.pal.track, cx.st.pal.accent)?;
+                kids.InsertBelow(&level.visual, &self.chrome.visual)?;
+                self.levels.push(level);
+            }
+        }
+        for (level, (_, value, pull)) in self.levels.iter_mut().zip(&self.out.levels) {
+            level.update(*value, *pull, cx.motion)?;
         }
         Ok(())
     }
