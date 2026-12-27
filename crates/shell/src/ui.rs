@@ -139,8 +139,8 @@ pub enum Drawn {
     /// Name to take a letter from while there is no icon.
     Letter(String),
     Dot(Color),
-    /// The mark of Start.
-    Mark,
+    /// Whether to draw Windows panes in place of the Smooth mark.
+    Mark(bool),
 }
 impl PartialEq for Drawn {
     fn eq(&self, o: &Self) -> bool {
@@ -148,7 +148,7 @@ impl PartialEq for Drawn {
             (Drawn::Icon(a, x), Drawn::Icon(b, y)) => Rc::ptr_eq(a, b) && x == y,
             (Drawn::Letter(a), Drawn::Letter(b)) => a == b,
             (Drawn::Dot(a), Drawn::Dot(b)) => a == b,
-            (Drawn::Mark, Drawn::Mark) => true,
+            (Drawn::Mark(a), Drawn::Mark(b)) => a == b,
             _ => false,
         }
     }
@@ -405,8 +405,24 @@ pub fn draw_sprite(p: &Painter, c: &Palette, d: &Drawn, r: Rect) {
         Drawn::Icon(b, o) => p.image_fit(b, r, *o),
         Drawn::Letter(n) => letter(p, c, n, r),
         Drawn::Dot(col) => p.fill(r, r.h / 2.0, *col),
+        Drawn::Mark(true) => {
+            // Split the gradient between the four panes. Like the other
+            // mark this is drawn at the sprite resolution, including zoom.
+            use smooth_core::color::rgb;
+            let gap = r.h / 18.;
+            let side = (r.h * 0.9 - gap) / 2.;
+            let top = rgb(0x29c5f6);
+            let middle = rgb(0x0a91f2);
+            let bottom = rgb(0x0062e5);
+            for (i, (a, b)) in [(top, middle), (middle, bottom)].into_iter().enumerate() {
+                let y = r.cy() - side - gap / 2. + i as f32 * (gap + side);
+                for x in [r.cx() - side - gap / 2., r.cx() + gap / 2.] {
+                    p.fill_gradient(rect(x, y, side, side), side * 0.08, &[(0., a), (1., b)], false);
+                }
+            }
+        }
         // Four drops around a point.
-        Drawn::Mark => {
+        Drawn::Mark(false) => {
             for (dx, dy) in [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] {
                 let s = r.h * 0.285;
                 let q = rect(r.cx() + if dx < 0.0 { -s - 1.0 } else { 1.0 }, r.cy() + if dy < 0.0 { -s - 1.0 } else { 1.0 }, s, s);
