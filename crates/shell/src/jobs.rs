@@ -23,6 +23,7 @@ use windows::Win32::UI::WindowsAndMessaging::PostMessageW;
 /// Everything that arrives from other threads.
 pub enum Msg {
     Key(os::keys::Key),
+    PerformanceFailed,
     Track(Option<os::media::Track>),
     Players(Vec<os::media::Player>),
     Levels([f32; os::audio::BANDS]),
@@ -278,6 +279,15 @@ pub fn uninstall(link: &Link, a: os::apps::App) {
         link.send(Msg::Uninstalled(a.id, a.name, done));
     });
 }
+pub fn performance(link: &Link, page: os::performance::Page) {
+    let link = link.clone();
+    thread("task-manager", move || {
+        if !os::performance::open(page) {
+            link.send(Msg::PerformanceFailed);
+        }
+    });
+}
+
 pub fn describe(link: &Link, exe: String) {
     let link = link.clone();
     thread("name", move || {

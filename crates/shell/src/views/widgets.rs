@@ -72,6 +72,7 @@ pub fn draw(ui: &mut Ui, w: &What) {
             let s = &st.stats;
             let v = if s.mem_total > 0 { s.mem_used as f32 / s.mem_total as f32 } else { 0.0 };
             title(ui, &mut a, tr("Memory"), &format!("{} / {}", bytes(s.mem_used), bytes(s.mem_total)));
+            task_chart(ui, rect(a.x, a.y, a.w, 80.), smooth_platform::performance::Page::Memory);
             big(ui, &mut a, v, tr("in use"));
             top(ui, a, true);
         }
@@ -80,6 +81,7 @@ pub fn draw(ui: &mut Ui, w: &What) {
             let mut r = a.cut_top(80.0);
             a.cut_top(12.0);
             ui.card(r);
+            task_chart(ui, r, smooth_platform::performance::Page::Cpu);
             r = r.inset(14.0, 12.0);
             ui.text(&percent(st.stats.cpu), r.cut_left(86.0), 26.0, 600, c.text);
             let mut h: Vec<f32> = st.cpu.iter().copied().collect();
@@ -158,6 +160,13 @@ pub fn draw(ui: &mut Ui, w: &What) {
             }
         }
         _ => {}
+    }
+}
+
+fn task_chart(ui: &mut Ui, r: Rect, page: smooth_platform::performance::Page) {
+    if ui.st.cfg.bar.task_charts {
+        let label = tr("Task Manager");
+        ui.spot(r, label, 16.0, Act::Performance(page)).tip = Some(label.into());
     }
 }
 

@@ -160,6 +160,7 @@ pub enum Act {
     Launch(String),
     Admin(String),
     NewWindow(String),
+    Performance(os::performance::Page),
     Pin(String),
     Unpin(String),
     StartPin(String, bool),
