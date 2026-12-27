@@ -181,6 +181,7 @@ pub struct App {
     pub switch_cursor: Option<(i32, i32)>,
     /// Parts of a wheel step not used yet.
     pub turned: i32,
+    pub month_wheel: smooth_core::date::MonthWheel,
     pub grab: crate::input::Grab,
     pub focus_tray: bool,
     pub focus: Option<(isize, Slot, Place)>,
@@ -298,6 +299,7 @@ impl App {
             switch_cursor: None,
             key_used: false,
             turned: 0,
+            month_wheel: Default::default(),
             grab: crate::input::Grab::None,
             focus_tray: false,
             focus: None,
@@ -1747,6 +1749,7 @@ impl App {
     }
     /// Close what is open. `back`: return the keyboard to whoever had it.
     pub fn close(&mut self, back: bool) {
+        self.month_wheel = Default::default();
         self.clear_tray_menu();
         self.close_menu();
         self.shown.tip = None;
