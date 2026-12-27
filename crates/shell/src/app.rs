@@ -129,6 +129,7 @@ pub struct Services {
     pub light: Sender<power::Cmd>,
     pub power: Sender<power::Pick>,
     pub stats: Sender<StatsAsk>,
+    pub traffic: smooth_platform::traffic::Watcher,
     pub clips: Sender<()>,
     pub loader: Loader,
 }
@@ -271,6 +272,7 @@ impl App {
             light: power::brightness(link.post(Msg::Screens)),
             power: power::schemes(link.post(Msg::Schemes)),
             stats: jobs::stats(&link),
+            traffic: smooth_platform::traffic::Watcher::new(link.post(Msg::Programs)),
             clips: jobs::clips(&link),
             loader: Loader::new(&link),
         };
@@ -492,6 +494,10 @@ impl App {
             Some(What::Widget(i)) => Some(*i),
             _ => None,
         };
+        if self.to.traffic.show(widget == Some(Island::Network) && self.st.cfg.bar.network_apps) {
+            self.st.programs = Default::default();
+            self.dirty |= topic::STATS;
+        }
         let measured = |i: &Island| matches!(i, Island::Memory | Island::Cpu | Island::Disk | Island::Network);
         let stats = widget.is_some_and(|i| measured(&i)) || bar && self.st.cfg.bar.order.iter().any(measured);
         if stats && !self.waiting(Tick::Stats) {
@@ -999,6 +1005,12 @@ impl App {
                 if !self.run.trial {
                     taskbar::cover();
                     self.after(Tick::Cover, 300);
+                }
+            }
+            Msg::Programs((generation, report)) => {
+                if self.to.traffic.current(generation) {
+                    st.programs = report;
+                    self.dirty |= topic::STATS;
                 }
             }
             Msg::Stats(s, top) => {

@@ -160,6 +160,7 @@ pub enum Act {
     Launch(String),
     Admin(String),
     NewWindow(String),
+    ReadTraffic,
     Pin(String),
     Unpin(String),
     StartPin(String, bool),
@@ -386,6 +387,7 @@ pub struct State {
     pub stats: os::stats::Stats,
     pub cpu: VecDeque<f32>,
     pub traffic: VecDeque<(f32, f32)>,
+    pub programs: os::traffic::Report,
     pub top: Vec<os::stats::Process>,
 
     pub notes: Vec<os::notify::Note>,
@@ -475,6 +477,7 @@ impl State {
             stats: Default::default(),
             cpu: Default::default(),
             traffic: Default::default(),
+            programs: Default::default(),
             top: vec![],
             notes: vec![],
             notes_denied: false,

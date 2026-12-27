@@ -348,6 +348,18 @@ impl App {
                 self.st.screen_day = d.clamp(-59, 0);
                 self.dirty |= topic::VIEW | topic::SCREEN;
             }
+            Act::ReadTraffic => {
+                match self.st.programs {
+                    smooth_platform::traffic::Report::Failed(_) => {
+                        self.to.traffic.show(false);
+                        self.to.traffic.show(true);
+                    }
+                    smooth_platform::traffic::Report::NeedPermission => self.to.traffic.approve(),
+                    _ => return,
+                }
+                self.st.programs = Default::default();
+                self.dirty |= topic::STATS;
+            }
             Act::Url(u) => {
                 self.expect();
                 self.close(false);
