@@ -544,15 +544,15 @@ impl<'a> Painter<'a> {
         self.label(s, a, t, None);
     }
 
-    /// Paint the punctuation and units in their original text run. Return the glyphs
-    /// in page coordinates so moving digits still use the typeface and reading order
-    /// selected by DirectWrite. A trimmed or inseparable run stays entirely static.
-    pub fn number(&self, s: &str, a: Rect, t: TextStyle) -> Vec<(char, Rect)> {
+    /// Use the shaped line for all positions. Digits and separators get
+    /// one box each. Keep a unit such as MB/s together, including kerning.
+    /// A trimmed or inseparable run stays entirely static.
+    pub fn number(&self, s: &str, a: Rect, t: TextStyle) -> Vec<(String, Rect, bool)> {
         let mut cells = Vec::new();
         self.label(s, a, t, Some(&mut cells));
         cells
     }
-    fn label(&self, s: &str, a: Rect, t: TextStyle, cells: Option<&mut Vec<(char, Rect)>>) {
+    fn label(&self, s: &str, a: Rect, t: TextStyle, cells: Option<&mut Vec<(String, Rect, bool)>>) {
         if let Some(cut) = self.gfx.shared.cut.borrow_mut().as_mut() {
             let (w, h) = self.gfx.shared.measured(s, t.size, t.weight, t.wrap.then_some(a.w), self.zero());
             if a.w > 0.0 && if t.wrap { h > a.h + 0.5 } else { w > a.w + 0.05 } {
@@ -582,21 +582,41 @@ impl<'a> Painter<'a> {
                 let mut metrics = DWRITE_TEXT_METRICS::default();
                 if l.GetMetrics(&mut metrics).is_ok() && metrics.widthIncludingTrailingWhitespace <= a.w + 0.05 && metrics.lineCount == 1 {
                     let zero = self.zero() as u32;
-                    let find = |(at, unit): (usize, u16)| {
-                        let ch = char::from_u32(u32::from(unit))?;
-                        (ch.is_ascii_digit() || (zero..zero + 10).contains(&(ch as u32))).then_some((at as u32, ch))
-                    };
+                    let digit = |ch: char| ch.is_ascii_digit() || (zero..zero + 10).contains(&(ch as u32));
+                    let unit = |ch: char| ch.is_ascii_alphabetic() || ch == '/';
                     if let Some(clear) = self.brush(Color::BLACK.alpha(0.)) {
-                        for (at, ch) in utf.iter().copied().enumerate().filter_map(find) {
-                            let (mut x, mut y, mut m) = (0., 0., DWRITE_HIT_TEST_METRICS::default());
-                            let one = DWRITE_TEXT_RANGE { startPosition: at, length: 1 };
-                            if l.HitTestTextPosition(at, false, &mut x, &mut y, &mut m).is_err() || m.length != 1 || m.isTrimmed.as_bool() || m.width <= 0. || l.SetDrawingEffect(&clear, one).is_err()
-                            {
+                        let mut at = 0;
+                        while at < utf.len() {
+                            let start = at;
+                            at += 1;
+                            let Some(ch) = char::from_u32(u32::from(utf[start])) else { continue };
+                            // Leave bidi control codes and scripts with joined glyphs in the original layout.
+                            if unit(ch) {
+                                while at < utf.len() && char::from_u32(u32::from(utf[at])).is_some_and(unit) {
+                                    at += 1;
+                                }
+                            } else if !digit(ch) && !matches!(ch, '.' | ',' | ':' | '-' | '+' | '%' | '٪' | '°' | '−' | '<' | '>') {
+                                continue;
+                            }
+                            let range = DWRITE_TEXT_RANGE { startPosition: start as u32, length: (at - start) as u32 };
+                            let mut left = f32::INFINITY;
+                            let mut right = f32::NEG_INFINITY;
+                            let mut bounds = DWRITE_HIT_TEST_METRICS::default();
+                            let ok = (start..at).all(|i| {
+                                let (mut x, mut y) = (0., 0.);
+                                if l.HitTestTextPosition(i as u32, false, &mut x, &mut y, &mut bounds).is_err() || bounds.length != 1 || bounds.isTrimmed.as_bool() || bounds.width <= 0. {
+                                    return false;
+                                }
+                                left = left.min(bounds.left);
+                                right = right.max(bounds.left + bounds.width);
+                                true
+                            });
+                            if !ok || l.SetDrawingEffect(&clear, range).is_err() {
                                 let _ = l.SetDrawingEffect(&b, DWRITE_TEXT_RANGE { startPosition: 0, length: utf.len() as u32 });
                                 cells.clear();
                                 break;
                             }
-                            cells.push((ch, rect(a.x + m.left, a.y + m.top, m.width, m.height)));
+                            cells.push((String::from_utf16_lossy(&utf[start..at]), rect(a.x + left, a.y + bounds.top, right - left, bounds.height), digit(ch)));
                         }
                     }
                 }

@@ -140,6 +140,15 @@ pub enum Speed {
     Snappy,
 }
 
+/// Width follows the same roll as the faces. On contraction, give the outgoing
+/// place a head start so that its neighbour never crosses a solid glyph.
+pub fn digit_width(t: f32, shrinking: bool) -> f32 {
+    let ease_in = |x: f32| x + (-8. * x).exp_m1() / 8.;
+    let t = t.clamp(0., 1.);
+    let phase = if shrinking { ease_in(t) / ease_in(1.) } else { t };
+    (-std::f32::consts::LN_2 * 10. * phase).exp_m1() / (-std::f32::consts::LN_2 * 10.).exp_m1()
+}
+
 /// Normalised displacement and speed of a critically damped roll.
 /// Both endpoints are exact, so the glyph comes to rest on the pixel grid.
 pub fn digit_phase(t: f32) -> (f32, f32) {
@@ -216,6 +225,13 @@ impl Motion {
         let remaining = RATIO.powi(index.min(64) as i32);
         let scaled = |s| Duration::from_secs_f64(s / f64::from(self.k()));
         DigitTiming { delay: scaled(GAP * (1. - remaining) / (1. - RATIO)), duration: scaled(FLOOR + (FIRST - FLOOR) * remaining) }
+    }
+
+    pub fn digit_reflow(&self) -> Duration {
+        self.time(360.)
+    }
+    pub fn digit_edge(&self, entering: bool) -> Duration {
+        self.time(if entering { 270. } else { 165. })
     }
     /// For example the two rates in the network panel.
     pub fn next_number(&self, field: usize) -> Duration {
@@ -446,5 +462,26 @@ mod tests {
         assert_eq!(m.panel().unwrap().overshoot(), 0.0);
         assert_eq!(m.emerge(1.0).unwrap().overshoot(), 0.0);
         assert!(m.hop().is_zero());
+    }
+
+    #[test]
+    fn leading_places_and_neighbours_share_a_motion_setting() {
+        let m = Motion::default();
+        assert_eq!(m.digit_reflow().as_micros(), 360_000);
+        assert_eq!(m.digit_edge(true).as_micros(), 270_000);
+        assert_eq!(m.digit_edge(false).as_micros(), 165_000);
+        let off = Motion { reduced: true, ..m };
+        assert!(off.digit_reflow().is_zero() && off.digit_edge(true).is_zero() && off.digit_edge(false).is_zero());
+        for shrink in [false, true] {
+            assert_eq!(digit_width(0., shrink), 0.);
+            assert_eq!(digit_width(1., shrink), 1.);
+            let mut last = 0.;
+            for n in 1..=100 {
+                let u = digit_width(n as f32 / 100., shrink);
+                assert!((last..=1.).contains(&u));
+                last = u;
+            }
+        }
+        assert!(digit_width(0.1, true) < digit_width(0.1, false) * 0.6);
     }
 }
