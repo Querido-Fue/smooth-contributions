@@ -541,6 +541,18 @@ impl<'a> Painter<'a> {
     }
     /// One line, vertically centred in `a`, ending with an ellipsis when it does not fit.
     pub fn text(&self, s: &str, a: Rect, t: TextStyle) {
+        self.label(s, a, t, None);
+    }
+
+    /// Paint the punctuation and units in their original text run. Return the glyphs
+    /// in page coordinates so moving digits still use the typeface and reading order
+    /// selected by DirectWrite. A trimmed or inseparable run stays entirely static.
+    pub fn number(&self, s: &str, a: Rect, t: TextStyle) -> Vec<(char, Rect)> {
+        let mut cells = Vec::new();
+        self.label(s, a, t, Some(&mut cells));
+        cells
+    }
+    fn label(&self, s: &str, a: Rect, t: TextStyle, cells: Option<&mut Vec<(char, Rect)>>) {
         if let Some(cut) = self.gfx.shared.cut.borrow_mut().as_mut() {
             let (w, h) = self.gfx.shared.measured(s, t.size, t.weight, t.wrap.then_some(a.w), self.zero());
             if a.w > 0.0 && if t.wrap { h > a.h + 0.5 } else { w > a.w + 0.05 } {
@@ -566,6 +578,29 @@ impl<'a> Painter<'a> {
             let utf: Vec<u16> = shown.encode_utf16().collect();
             let Ok(l) = sh.dwrite.CreateTextLayout(&utf, &f, a.w, a.h) else { return };
             let _ = l.SetTypography(&sh.tabular, DWRITE_TEXT_RANGE { startPosition: 0, length: utf.len() as u32 });
+            if let Some(cells) = cells {
+                let mut metrics = DWRITE_TEXT_METRICS::default();
+                if l.GetMetrics(&mut metrics).is_ok() && metrics.widthIncludingTrailingWhitespace <= a.w + 0.05 && metrics.lineCount == 1 {
+                    let zero = self.zero() as u32;
+                    let find = |(at, unit): (usize, u16)| {
+                        let ch = char::from_u32(u32::from(unit))?;
+                        (ch.is_ascii_digit() || (zero..zero + 10).contains(&(ch as u32))).then_some((at as u32, ch))
+                    };
+                    if let Some(clear) = self.brush(Color::BLACK.alpha(0.)) {
+                        for (at, ch) in utf.iter().copied().enumerate().filter_map(find) {
+                            let (mut x, mut y, mut m) = (0., 0., DWRITE_HIT_TEST_METRICS::default());
+                            let one = DWRITE_TEXT_RANGE { startPosition: at, length: 1 };
+                            if l.HitTestTextPosition(at, false, &mut x, &mut y, &mut m).is_err() || m.length != 1 || m.isTrimmed.as_bool() || m.width <= 0. || l.SetDrawingEffect(&clear, one).is_err()
+                            {
+                                let _ = l.SetDrawingEffect(&b, DWRITE_TEXT_RANGE { startPosition: 0, length: utf.len() as u32 });
+                                cells.clear();
+                                break;
+                            }
+                            cells.push((ch, rect(a.x + m.left, a.y + m.top, m.width, m.height)));
+                        }
+                    }
+                }
+            }
             // The marks above and below Arabic letters may stick out of a line; its sides are kept by the ellipsis.
             let clip = if rtl && !t.wrap { D2D1_DRAW_TEXT_OPTIONS_NONE } else { D2D1_DRAW_TEXT_OPTIONS_CLIP };
             self.dc.DrawTextLayout(v2(a.x, a.y), &l, &b, D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT | clip);

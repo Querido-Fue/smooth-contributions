@@ -140,6 +140,38 @@ pub enum Speed {
     Snappy,
 }
 
+/// Normalised displacement and speed of a critically damped roll.
+/// Both endpoints are exact, so the glyph comes to rest on the pixel grid.
+pub fn digit_phase(t: f32) -> (f32, f32) {
+    if t <= 0. {
+        return (0., 0.);
+    }
+    if t >= 1. {
+        return (1., 0.);
+    }
+    const RATE: f32 = 9.6;
+    let x = RATE * t;
+    let decay = (-x).exp();
+    let position = (1. - (1. + x) * decay) / (1. - (1. + RATE) * (-RATE).exp());
+    (position.min(1.), (std::f32::consts::E * x * decay).min(1.))
+}
+
+/// Offset, vertical scale and opacity. The two faces share coverage as they cross.
+pub fn digit_pose(t: f32, incoming: bool) -> (f32, f32, f32) {
+    let offset = if incoming { 1. } else { 0. } - digit_phase(t).0;
+    const TRAVEL: f32 = 0.516;
+    let edge = offset.abs();
+    let coverage = 1. - edge * edge * (3. - 2. * edge);
+    (offset * TRAVEL, 1. - 0.16 * edge * edge, coverage)
+}
+
+/// Timing shared by the two faces, their transforms and the blur pulse.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct DigitTiming {
+    pub delay: Duration,
+    pub duration: Duration,
+}
+
 /// Every duration and spring in the shell comes from here.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct Motion {
@@ -170,6 +202,24 @@ impl Motion {
         } else {
             Duration::from_secs_f32(ms / 1000.0 / self.k())
         }
+    }
+    /// Changed places start 100, 70, 49, ... ms apart. Shorten each following
+    /// roll along the same curve so that they still land in reading order.
+    pub fn digit(&self, index: usize) -> DigitTiming {
+        if self.reduced {
+            return DigitTiming::default();
+        }
+        const GAP: f64 = 0.100;
+        const RATIO: f64 = 0.70;
+        const FIRST: f64 = 0.350 / 1.2;
+        const FLOOR: f64 = 0.140;
+        let remaining = RATIO.powi(index.min(64) as i32);
+        let scaled = |s| Duration::from_secs_f64(s / f64::from(self.k()));
+        DigitTiming { delay: scaled(GAP * (1. - remaining) / (1. - RATIO)), duration: scaled(FLOOR + (FIRST - FLOOR) * remaining) }
+    }
+    /// For example the two rates in the network panel.
+    pub fn next_number(&self, field: usize) -> Duration {
+        self.time(field.min(4) as f32 * 50.)
     }
     /// The pill growing into a panel, an island opening.
     pub fn panel(&self) -> Option<Spring> {
@@ -256,6 +306,50 @@ impl Motion {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_rolling_digit_starts_and_stops_sharp() {
+        assert_eq!(digit_phase(0.), (0., 0.));
+        assert_eq!(digit_phase(1.), (1., 0.));
+        assert_eq!(digit_pose(0., false), (0., 1., 1.));
+        assert_eq!(digit_pose(1., true), (0., 1., 1.));
+        assert_eq!(digit_pose(1., false).2, 0.);
+        assert!(digit_phase(0.1).1 > 0.98 && digit_phase(0.7).1 < 0.03);
+        let mut last = 0.;
+        for i in 0..=100 {
+            let t = i as f32 / 100.;
+            let (p, v) = digit_phase(t);
+            assert!(p >= last && p <= 1. && (0. ..=1.).contains(&v));
+            last = p;
+            for incoming in [true, false] {
+                let (_, scale, alpha) = digit_pose(t, incoming);
+                assert!((0.8..=1.).contains(&scale) && (0. ..=1.).contains(&alpha));
+            }
+        }
+    }
+    #[test]
+    fn rolling_digits_accelerate_and_land_in_reading_order() {
+        let m = Motion::default();
+        for (i, micros) in [0, 100_000, 170_000, 219_000, 253_300, 277_310].into_iter().enumerate() {
+            assert_eq!(m.digit(i).delay, Duration::from_micros(micros));
+        }
+        assert!((m.digit(0).duration.as_secs_f64() * 1.2 - 0.350).abs() < 1e-8);
+        assert!(m.digit(usize::MAX).delay < Duration::from_millis(334));
+        assert_eq!(m.digit(usize::MAX).duration, Duration::from_millis(140));
+        for speed in [Speed::Relaxed, Speed::Normal, Speed::Snappy] {
+            let motion = Motion { speed, ..m };
+            let end = |d: DigitTiming| d.delay + d.duration;
+            for i in 0..15 {
+                let (a, b, c) = (motion.digit(i), motion.digit(i + 1), motion.digit(i + 2));
+                assert!(a.duration > b.duration && end(a) < end(b));
+                assert!(end(c) - end(b) < end(b) - end(a));
+            }
+        }
+        assert_eq!(m.next_number(1).as_micros(), 50_000);
+        let off = Motion { reduced: true, ..m };
+        assert_eq!(off.digit(2), DigitTiming::default());
+        assert!(off.next_number(1).is_zero());
+    }
 
     #[test]
     fn arrives_and_overshoots_as_configured() {
